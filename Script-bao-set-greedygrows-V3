@@ -1,9 +1,13 @@
-local _q0=0;local _q1="";for _q2=1,3 do _q0=_q0+_q2 end;local _q3=function()return _q0 end;_q3()
-local _a = (loadstring(game:HttpGet((function(...)local _="";for _,v in ipairs({...})do _=_..string.char(v)end;return _ end)(104,116,116,112,115,58,47,47,115,105,114,105,117,115,46,109,101,110,117,47,114,97,121,102,105,101,108,100)))())
-local _b = game:GetService("_b")
-local _c = game:GetService("_c")
-local _d = _c._d
-local _e = _a:CreateWindow({
+-- Khởi chạy thư viện Rayfield UI
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+
+-- Dịch vụ Roblox
+local Workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+-- Tạo cửa sổ chính
+local Window = Rayfield:CreateWindow({
     Name = "⚡ Script báo sét",
     LoadingTitle = "Đang tải Script...",
     LoadingSubtitle = "TikTok: chia.s.script",
@@ -11,8 +15,10 @@ local _e = _a:CreateWindow({
         Enabled = false
     }
 })
+
+-- Đổi giao diện sang màu tím
 pcall(function()
-    _a.Theme = {
+    Rayfield.Theme = {
         Background = Color3.fromRGB(35, 20, 50),
         Topbar = Color3.fromRGB(85, 45, 130),
         Shadow = Color3.fromRGB(20, 10, 35),
@@ -44,75 +50,89 @@ pcall(function()
         PlaceholderColor = Color3.fromRGB(180, 180, 180)
     }
 end)
-local _f = _e:CreateTab("Trạng Thái & Cảnh Báo", 4483363465)
-_f:CreateLabel("📱 TikTok: chia.s.script")
-local _g = false
-local _h = nil
-local _i = nil
-local _j = 0
-local _k = _f:CreateLabel("⏱️ Trạng thái: Chưa kích hoạt")
-local function _l(_p)
-    local _q = tick()
 
-    if _q - _j < 3.5 then
+-- Tạo Tab chức năng
+local MainTab = Window:CreateTab("Trạng Thái & Cảnh Báo", 4483363465)
+
+-- Thêm ô TikTok
+MainTab:CreateLabel("📱 TikTok: chia.s.script")
+
+-- Biến quản lý trạng thái & kết nối
+local isEnabled = false
+local sweepConnection = nil
+local loopConnection = nil
+local lastAlertTime = 0
+
+-- Nhãn hiển thị trạng thái
+local StatusLabel = MainTab:CreateLabel("⏱️ Trạng thái: Chưa kích hoạt")
+
+-- Hàm phát cảnh báo siêu sớm
+local function triggerEarlyLightningAlert(customMsg)
+    local currentTime = tick()
+
+    if currentTime - lastAlertTime < 3.5 then
         return
     end
 
-    _j = _q
+    lastAlertTime = currentTime
 
-    _k:Set(
+    StatusLabel:Set(
         "⚠️ BÁO ĐỘNG SỚM: SÉT SẮP ĐÁNH TRONG 1-2 GIÂY TỚI!"
     )
 
-    _a:Notify({
+    Rayfield:Notify({
         Title = "⚡ BÁO ĐỘNG ĐỎ (CẢNH BÁO SỚM 1-2S)!",
-        Content = _p
+        Content = customMsg
             or "Thu hoạch ngay! Tín hiệu sét đã xuất hiện trước 1-2 giây!",
         Duration = 3,
         Image = 4483362458
     })
 
     task.delay(3, function()
-        if _g then
-            _k:Set(
+        if isEnabled then
+            StatusLabel:Set(
                 "⏱️ Trạng thái: Đang canh chừng vòng tiếp theo..."
             )
         end
     end)
 end
-local function _m(_t, _r)
-    _r = _r or 85
 
-    if not _d.Character
-        or not _d.Character:FindFirstChild("HumanoidRootPart") then
+-- Kiểm tra khoảng cách
+local function isNearPlayer(object, maxDistance)
+    maxDistance = maxDistance or 85
+
+    if not LocalPlayer.Character
+        or not LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
         return true
     end
 
-    local _s =
-        _d.Character.HumanoidRootPart.Position
+    local playerPos =
+        LocalPlayer.Character.HumanoidRootPart.Position
 
-    local _u = nil
+    local objPos = nil
 
-    if _t:IsA("BasePart") then
-        _u = _t.Position
-    elseif _t:IsA("Model") then
-        _u = _t.PrimaryPart
-            and _t.PrimaryPart.Position
-            or _t:GetPivot().Position
-    elseif _t:IsA("Attachment") then
-        _u = _t.WorldPosition
+    if object:IsA("BasePart") then
+        objPos = object.Position
+    elseif object:IsA("Model") then
+        objPos = object.PrimaryPart
+            and object.PrimaryPart.Position
+            or object:GetPivot().Position
+    elseif object:IsA("Attachment") then
+        objPos = object.WorldPosition
     end
 
-    if _u then
-        return (_s - _u).Magnitude <= _r
+    if objPos then
+        return (playerPos - objPos).Magnitude <= maxDistance
     end
 
     return true
 end
-local function _n(_t)
-    local name = string.lower(_t.Name)
 
-    local _v = {
+-- Phát hiện tín hiệu sét
+local function isEarlyLightningSignal(object)
+    local name = string.lower(object.Name)
+
+    local keywords = {
         "lightning",
         "strike",
         "warning",
@@ -131,22 +151,22 @@ local function _n(_t)
         "spawn"
     }
 
-    for _, _w in ipairs(_v) do
-        if string.find(name, _w) then
+    for _, word in ipairs(keywords) do
+        if string.find(name, word) then
             return true
         end
     end
 
-    if _t:IsA("ParticleEmitter")
-        or _t:IsA("Beam")
-        or _t:IsA("Highlight")
-        or _t:IsA("Sound") then
+    if object:IsA("ParticleEmitter")
+        or object:IsA("Beam")
+        or object:IsA("Highlight")
+        or object:IsA("Sound") then
 
-        local _x =
-            string.lower(_t.Parent and _t.Parent.Name or "")
+        local parentName =
+            string.lower(object.Parent and object.Parent.Name or "")
 
-        for _, _w in ipairs(_v) do
-            if string.find(_x, _w) then
+        for _, word in ipairs(keywords) do
+            if string.find(parentName, word) then
                 return true
             end
         end
@@ -154,37 +174,39 @@ local function _n(_t)
 
     return false
 end
-local function _o()
-    if _h then
-        _h:Disconnect()
+
+-- Bắt đầu theo dõi
+local function startMonitoring()
+    if sweepConnection then
+        sweepConnection:Disconnect()
     end
 
-    if _i then
-        task.cancel(_i)
+    if loopConnection then
+        task.cancel(loopConnection)
     end
 
-    _h =
-        _b.DescendantAdded:Connect(function(_y)
-            if not _g then
+    sweepConnection =
+        Workspace.DescendantAdded:Connect(function(child)
+            if not isEnabled then
                 return
             end
 
-            if _n(_y)
-                and _m(_y) then
-                _l(
+            if isEarlyLightningSignal(child)
+                and isNearPlayer(child) then
+                triggerEarlyLightningAlert(
                     "Sét sắp đánh xuống vùng cây gần bạn! Thu hoạch ngay trong 1-2 giây tới!"
                 )
             end
         end)
 
-    _i = task.spawn(function()
-        while _g do
+    loopConnection = task.spawn(function()
+        while isEnabled do
             task.wait(0.05)
 
-            for _, obj in ipairs(_b:GetChildren()) do
-                if _n(obj)
-                    and _m(obj) then
-                    _l(
+            for _, obj in ipairs(Workspace:GetChildren()) do
+                if isEarlyLightningSignal(obj)
+                    and isNearPlayer(obj) then
+                    triggerEarlyLightningAlert(
                         "Sét sắp đánh xuống vùng cây gần bạn! Thu hoạch ngay trong 1-2 giây tới!"
                     )
                     break
@@ -193,33 +215,35 @@ local function _o()
         end
     end)
 end
-_f:CreateToggle({
+
+-- Nút bật/tắt
+MainTab:CreateToggle({
     Name = "Kích hoạt cảnh báo sét",
     CurrentValue = false,
     Flag = "LightningAlertToggle",
 
-    Callback = function(_z)
-        _g = _z
+    Callback = function(Value)
+        isEnabled = Value
 
-        if _g then
-            _k:Set(
+        if isEnabled then
+            StatusLabel:Set(
                 "⏱️ Trạng thái: Đang canh chừng vòng tiếp theo..."
             )
 
-            _o()
+            startMonitoring()
         else
-            _k:Set(
+            StatusLabel:Set(
                 "⏱️ Trạng thái: Đã tắt canh chừng"
             )
 
-            if _h then
-                _h:Disconnect()
-                _h = nil
+            if sweepConnection then
+                sweepConnection:Disconnect()
+                sweepConnection = nil
             end
 
-            if _i then
-                task.cancel(_i)
-                _i = nil
+            if loopConnection then
+                task.cancel(loopConnection)
+                loopConnection = nil
             end
         end
     end
